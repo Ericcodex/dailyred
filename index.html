@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans&display=swap" rel="stylesheet">
+<title>Daily Red – lokal</title>
+<meta name="claude:search" content="Ein tägliches Pokémon-Kampfspiel im Stil von Wordle, mit deutschen Namen aus Generation 1 bis 4. Jeder Spieler bekommt am selben Tag dasselbe zufällige Team aus sechs Pokémon und kämpft rundenbasiert gegen Red. Dunkles und helles Design, Serie wird im Browser gespeichert. Inoffizieller Fan-Prototyp, ähnlich wie Daily Red.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fafafa;--fg:#1a1a1a;--card:#fff;--mut:#666;--line:#ddd;--acc:#d32f2f}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15151a;--fg:#eee;--card:#202028;--mut:#9a9aa5;--line:#34343f;--acc:#ef5350}}
+:root[data-theme="dark"]{--bg:#15151a;--fg:#eee;--card:#202028;--mut:#9a9aa5;--line:#34343f;--acc:#ef5350}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:0;color:var(--acc)}
+.top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.mut{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chip{display:inline-block;color:#fff;font-size:11px;padding:1px 7px;border-radius:99px;margin-left:4px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%}
+.moves{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:left;cursor:pointer}
+button:disabled{opacity:.4}
+.go{background:var(--acc);color:#fff;border:0;text-align:center;width:100%}
+.team{display:flex;flex-wrap:wrap;gap:6px}
+.team button{padding:6px 9px;font-size:13px}
+.log{font-size:14px;min-height:84px}
+.log div{margin:2px 0}
+.log div:last-child{font-weight:600}
+pre{white-space:pre-wrap;margin:8px 0 0;font:inherit}
+
+.arena{position:relative;height:340px;border-radius:14px;overflow:hidden;background:linear-gradient(#1c2a52 0%,#3a4c82 56%,#dfe6f2 56%,#cfd8e8 100%);margin-bottom:10px;font-family:'Pixelify Sans',system-ui,sans-serif}
+.plat{position:absolute;top:150px;right:-6px;width:150px;height:30px;border-radius:50%;background:#c9d2e6}
+.sp{position:absolute;z-index:1;line-height:0}
+.ib{position:absolute;z-index:2;width:62%;background:#f7f3e4;color:#2a2a3a;border:3px solid #2a3050;border-radius:14px;padding:6px 10px;font-size:15px}
+.ib.f{top:10px;left:10px}.ib.m{bottom:10px;right:10px}
+.hpr{display:flex;align-items:center;gap:6px;margin:3px 0}.hpl{background:#d98f30;color:#fff;font-size:11px;padding:1px 5px;border-radius:5px}
+.hpr .bar{flex:1;margin:0;background:#d8d2bc}
+.dt{display:inline-block;width:10px;height:10px;border-radius:3px;background:#2a3050;margin-right:4px}.dt.on{background:#b94040}
+.dlg{background:#283050;color:#fff;border:4px solid #a7b4d6;border-radius:14px;padding:10px 14px;min-height:96px;margin-bottom:10px;font:17px/1.35 'Pixelify Sans',system-ui,sans-serif}
+.team button{display:flex;align-items:center;gap:4px}
+</style></head><body><main>
+<div class="top"><h1>Daily Red</h1><span class="mut" id="cd"></span></div>
+<div class="mut" id="stats" style="margin-bottom:10px"></div>
+<div id="app"></div>
+<p class="mut">Inoffizieller Fan-Prototyp für den privaten Gebrauch, nicht mit Nintendo, Game Freak oder The Pokémon Company verbunden. Die Sprites werden beim Öffnen aus der PokéAPI geladen, dafür brauchst du Internet.</p>
+</main>
+<script>
+const CH={Normal:[[],['Rock'],['Ghost']],Fire:[['Grass','Ice','Bug'],['Fire','Water','Rock','Dragon'],[]],Water:[['Fire','Ground','Rock'],['Water','Grass','Dragon'],[]],Electric:[['Water','Flying'],['Electric','Grass','Dragon'],['Ground']],Grass:[['Water','Ground','Rock'],['Fire','Grass','Poison','Flying','Bug','Dragon'],[]],Ice:[['Grass','Ground','Flying','Dragon'],['Fire','Water','Ice'],[]],Fighting:[['Normal','Ice','Rock'],['Poison','Flying','Psychic','Bug'],['Ghost']],Poison:[['Grass','Bug'],['Poison','Ground','Rock','Ghost'],[]],Ground:[['Fire','Electric','Poison','Rock'],['Grass','Bug'],['Flying']],Flying:[['Grass','Fighting','Bug'],['Electric','Rock'],[]],Psychic:[['Fighting','Poison'],['Psychic'],[]],Bug:[['Grass','Psychic'],['Fire','Fighting','Poison','Flying','Ghost'],[]],Rock:[['Fire','Ice','Flying','Bug'],['Fighting','Ground'],[]],Ghost:[['Ghost','Psychic'],[],['Normal']],Dragon:[['Dragon'],[],[]]};
+const COL={Normal:'#8a8a60',Fire:'#e0661f',Water:'#3a7bd5',Electric:'#c9a400',Grass:'#4a9a3a',Ice:'#4fb0b0',Fighting:'#b03a2e',Poison:'#8e44ad',Ground:'#a0782a',Flying:'#6c7fd0',Psychic:'#d6477f',Bug:'#7a9a1a',Rock:'#8a7a3a',Ghost:'#5a4a8a',Dragon:'#4a3ad0'};
+const MV={Normal:'Körperstoß',Fire:'Feuersturm',Water:'Hydropumpe',Electric:'Donnerblitz',Grass:'Solarstrahl',Ice:'Eisstrahl',Fighting:'Karateschlag',Poison:'Schlammbombe',Ground:'Erdbeben',Flying:'Flügelschlag',Psychic:'Psychokinese',Bug:'Käferbiss',Rock:'Felsgrab',Ghost:'Spukball',Dragon:'Drachenklaue'};
+/*
+Espeon|Psychic||65|100|60|110
+Snorlax|Normal||160|110|65|30
+Venusaur|Grass|Poison|80|100|100|80
+Charizard|Fire|Flying|78|105|85|100
+Blastoise|Water||79|90|105|78
+Gengar|Ghost|Poison|60|110|75|110
+Alakazam|Psychic||55|120|60|120
+Machamp|Fighting||90|130|80|55
+Gyarados|Water|Flying|95|105|79|81
+Dragonite|Dragon|Flying|91|110|95|80
+Arcanine|Fire||90|110|80|95
+Jolteon|Electric||65|110|60|130
+Starmie|Water|Psychic|60|100|85|115
+Exeggutor|Grass|Psychic|95|110|85|55
+Golem|Rock|Ground|80|100|120|45
+Lapras|Water|Ice|130|85|95|60
+Rhydon|Ground|Rock|105|95|120|40
+Scyther|Bug|Flying|70|110|80|105
+Cloyster|Water|Ice|50|90|180|70
+Nidoking|Poison|Ground|81|97|77|85
+Hitmonlee|Fighting||50|120|53|87
+Vileplume|Grass|Poison|75|100|85|50
+Pidgeot|Normal|Flying|83|80|75|101
+Onix|Rock|Ground|35|45|160|70
+Tauros|Normal||75|90|95|110
+Kabutops|Rock|Water|60|115|105|80
+Aerodactyl|Rock|Flying|80|105|65|130
+Dodrio|Normal|Flying|60|110|70|110
+Victreebel|Grass|Poison|80|105|65|70
+Electabuzz|Electric||65|95|85|105
+*/
+const P=`Pikachu|Electric||35|65|40|90
+Raichu|Electric||60|90|68|110
+Psiana|Psychic||65|98|78|110
+Nachtara|Dark||95|63|120|65
+Relaxo|Normal||160|88|88|30
+Bisaflor|Grass|Poison|80|100|100|80
+Glurak|Fire|Flying|78|105|85|100
+Turtok|Water||79|90|105|78
+Gengar|Ghost|Poison|60|98|68|110
+Alakazam|Psychic||55|93|65|120
+Machomei|Fighting||90|98|83|55
+Garados|Water|Flying|95|93|90|81
+Dragoran|Dragon|Flying|91|117|98|80
+Arkani|Fire||90|105|80|95
+Vulnona|Fire||73|79|88|100
+Blitza|Electric||65|88|78|130
+Aquana|Water||130|88|78|65
+Flamara|Fire||65|113|85|65
+Starmie|Water|Psychic|60|88|85|115
+Kokowei|Grass|Psychic|95|110|75|55
+Geowaz|Rock|Ground|80|88|98|45
+Lapras|Water|Ice|130|85|88|60
+Rizeros|Ground|Rock|105|88|83|40
+Sichlor|Bug|Flying|70|83|80|105
+Austos|Water|Ice|50|90|113|70
+Nidoking|Poison|Ground|81|94|76|85
+Nidoqueen|Poison|Ground|90|84|86|76
+Kicklee|Fighting||50|78|82|87
+Nockchan|Fighting||50|70|95|76
+Duflor|Grass|Poison|75|90|88|50
+Giflor|Grass|Poison|80|103|68|70
+Jugong|Water|Ice|90|70|88|70
+Sleimok|Poison||105|85|88|50
+Smogmog|Poison||65|88|95|60
+Tauboss|Normal|Flying|83|75|73|101
+Onix|Rock|Ground|35|38|103|70
+Kangama|Normal||105|68|80|90
+Tauros|Normal||75|70|83|110
+Pinsir|Bug||65|90|85|85
+Aerodactyl|Rock|Flying|80|83|70|130
+Kabutops|Rock|Water|60|90|88|80
+Dodri|Normal|Flying|60|85|65|100
+Gallopa|Fire||65|90|75|105
+Tentoxa|Water|Poison|80|75|93|100
+Elektek|Electric||65|89|71|105
+Magmar|Fire||65|98|71|93
+Quappo|Water|Fighting|90|83|93|70
+Hypno|Psychic||85|73|93|67
+Kingler|Water||55|90|83|75
+Sandamer|Ground||75|73|83|65
+Magnezone|Electric|Steel|70|100|103|60
+Arktos|Ice|Flying|90|90|113|85
+Zapdos|Electric|Flying|90|108|88|100
+Lavados|Fire|Flying|90|113|88|90
+Mewtu|Psychic||106|132|90|130
+Mew|Psychic||100|100|100|100
+Meganie|Grass||80|83|100|80
+Tornupto|Fire||78|97|82|100
+Impergator|Water||85|92|92|78
+Ampharos|Electric||90|95|88|55
+Iksbat|Poison|Flying|85|80|80|130
+Togekiss|Normal|Flying|85|85|105|80
+Lugia|Psychic|Flying|106|90|142|110
+Ho-Oh|Fire|Flying|106|120|122|90
+Celebi|Psychic|Grass|100|100|100|100
+Raikou|Electric||90|100|88|115
+Entei|Fire||115|103|80|100
+Suicune|Water||100|83|115|85
+Despotar|Rock|Dark|100|115|105|61
+Scherox|Bug|Steel|70|93|90|65
+Skaraborn|Bug|Fighting|80|83|85|85
+Ursaring|Normal||90|103|75|55
+Stahlos|Steel|Ground|75|70|133|30
+Panzaeron|Steel|Flying|65|60|105|70
+Donphan|Ground||90|90|90|50
+Heiteira|Normal||255|43|73|55
+Kapoera|Fighting||50|65|103|70
+Mismagius|Ghost||60|83|83|105
+Snibunna|Dark|Ice|70|83|75|125
+Seedraking|Water|Dragon|75|95|95|85
+Gewaldro|Grass||70|95|75|120
+Lohgock|Fire|Fighting|80|115|70|80
+Sumpex|Water|Ground|100|98|90|60
+Rayquaza|Dragon|Flying|105|150|90|95
+Groudon|Ground||100|125|115|90
+Kyogre|Water||100|125|115|90
+Metagross|Steel|Psychic|80|115|110|70
+Brutalanda|Dragon|Flying|95|123|80|100
+Latios|Dragon|Psychic|80|110|95|110
+Latias|Dragon|Psychic|80|95|110|110
+Absol|Dark||65|103|60|75
+Libelldra|Ground|Dragon|80|90|80|100
+Milotic|Water||95|80|102|81
+Guardevoir|Psychic||68|95|90|80
+Gallade|Psychic|Fighting|68|95|90|80
+Tohaido|Water|Dark|70|108|40|95
+Camerupt|Fire|Ground|70|103|73|40
+Altaria|Dragon|Flying|75|70|98|80
+Hariyama|Fighting||144|90|60|50
+Stolloss|Steel|Rock|70|85|120|50
+Kappalores|Water|Grass|80|80|85|70
+Tengulist|Grass|Dark|90|95|60|80
+Slaking|Normal||150|128|83|100
+Walraisa|Ice|Water|110|88|90|65
+Regirock|Rock||80|75|150|50
+Regice|Ice||80|75|150|50
+Registeel|Steel||80|75|150|50
+Deoxys|Psychic||50|150|50|150
+Jirachi|Steel|Psychic|100|100|100|100
+Impoleon|Water|Steel|84|98|95|60
+Torterra|Grass|Ground|95|92|95|56
+Panferno|Fire|Fighting|76|104|71|108
+Staraptor|Normal|Flying|85|85|60|100
+Luxtra|Electric||80|108|79|70
+Roserade|Grass|Poison|60|98|85|90
+Rameidon|Rock||97|115|55|58
+Schlapor|Normal||65|65|90|105
+Kramshef|Dark|Flying|100|115|52|71
+Knakrack|Dragon|Ground|108|105|90|102
+Lucario|Fighting|Steel|70|113|70|90
+Hippoterus|Ground||108|90|95|47
+Toxiquak|Poison|Fighting|83|96|65|85
+Glaziola|Ice||65|95|103|65
+Folipurba|Grass||65|85|98|95
+Mamutel|Ice|Ground|110|100|70|80
+Rihornior|Ground|Rock|115|98|93|40
+Elevoltek|Electric||75|109|76|95
+Magbrant|Fire||75|110|81|83
+Yanmega|Bug|Flying|86|96|71|95
+Skorgro|Ground|Flying|75|70|100|95
+Porygon-Z|Normal||85|108|73|90
+Zwirrklop|Ghost||45|83|135|45
+Frosdedje|Ice|Ghost|70|80|70|110
+Rotom|Electric|Ghost|50|85|107|86
+Dialga|Steel|Dragon|100|135|110|90
+Palkia|Water|Dragon|90|135|110|100
+Heatran|Fire|Steel|91|110|106|77
+Regigigas|Normal||110|130|110|100
+Giratina|Ghost|Dragon|150|100|120|90
+Cresselia|Psychic||120|73|115|85
+Darkrai|Dark||70|113|90|125
+Shaymin|Grass||100|100|100|100
+Manaphy|Water||100|100|100|100
+Arceus|Normal||120|120|120|120`.split('\n').map(l=>{const[n,a,b,h,k,d,s]=l.split('|');return{n,t:[a,b].filter(Boolean),h:+h,a:+k,d:+d,s:+s}});
+CH.Dark=[['Ghost','Psychic'],['Fighting','Dark','Steel'],[]];CH.Steel=[['Ice','Rock'],['Fire','Water','Electric','Steel'],[]];
+const ad=(t,i,l)=>CH[t][i].push(...l);
+ad('Normal',1,['Steel']);ad('Fire',0,['Steel']);ad('Grass',1,['Steel']);ad('Ice',1,['Steel']);ad('Fighting',0,['Dark','Steel']);ad('Poison',2,['Steel']);ad('Ground',0,['Steel']);ad('Flying',1,['Steel']);ad('Psychic',1,['Steel']);ad('Psychic',2,['Dark']);ad('Bug',0,['Dark']);ad('Bug',1,['Steel']);ad('Rock',1,['Steel']);ad('Ghost',1,['Dark','Steel']);ad('Dragon',1,['Steel']);
+COL.Dark='#4a3a3a';COL.Steel='#7a8a9a';MV.Dark='Knirscher';MV.Steel='Metallklaue';
+const TD={Normal:'Normal',Fire:'Feuer',Water:'Wasser',Electric:'Elektro',Grass:'Pflanze',Ice:'Eis',Fighting:'Kampf',Poison:'Gift',Ground:'Boden',Flying:'Flug',Psychic:'Psycho',Bug:'Käfer',Rock:'Gestein',Ghost:'Geist',Dragon:'Drache',Dark:'Unlicht',Steel:'Stahl'};
+const TY=Object.keys(CH);
+function hs(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0}
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function mk(p,r){const m=[...p.t];if(!m.includes('Normal'))m.push('Normal');while(m.length<4){const x=TY[Math.floor(r()*TY.length)];if(!m.includes(x))m.push(x)}
+const h=2*p.h+141;return{n:p.n,t:p.t,mh:h,hp:h,A:2*p.a+36,D:2*p.d+36,S:2*p.s+36,mv:m.map(t=>({t,n:MV[t],pw:t=='Normal'?80:90}))}}
+function eff(t,d){let e=1;for(const x of d){const c=CH[t];if(c[0].includes(x))e*=2;else if(c[1].includes(x))e*=.5;else if(c[2].includes(x))e=0}return e}
+function dmg(a,m,d,rand){const e=eff(m.t,d.t);if(!e)return 0;return Math.max(1,Math.floor((42*m.pw*a.A/d.D/50+2)*(a.t.includes(m.t)?1.5:1)*e*(rand?.85+.15*Math.random():1)))}
+const today=new Date().toLocaleDateString('sv');
+let me,foe,mi,fi,over,need,res,logs;
+function start(){const r=rng(hs('daily-red-'+today));const pool=[...P];for(let i=pool.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+me=pool.slice(0,6).map(p=>mk(p,r));
+foe=['Pikachu','Psiana','Relaxo','Bisaflor','Glurak','Turtok'].map(n=>mk(P.find(p=>p.n==n),rng(hs('red'+n))));
+mi=0;fi=0;over=false;need=false;res=null;logs=['Red möchte kämpfen! Er schickt Pikachu.'];render()}
+function say(s){logs.push(s);if(logs.length>5)logs.shift()}
+function attack(a,d,m,who){if(a.hp<=0||d.hp<=0)return;const e=eff(m.t,d.t);d.hp=Math.max(0,d.hp-dmg(a,m,d,1));
+say(`${who}${a.n} setzt ${m.n} ein${e>1?' – sehr effektiv!':e==0?' – keine Wirkung.':e<1?' – nicht sehr effektiv.':'.'}`);if(d.hp==0)say(`${d.n} wurde besiegt.`)}
+function foeMove(){const f=foe[fi],m=me[mi];return f.mv.reduce((b,x)=>dmg(f,x,m,0)>dmg(f,b,m,0)?x:b)}
+function useMove(i){if(over||need)return;const a=me[mi],f=foe[fi],pm=a.mv[i],fm=foeMove();
+if(a.S>=f.S){attack(a,f,pm,'');attack(f,a,fm,'Red: ')}else{attack(f,a,fm,'Red: ');attack(a,f,pm,'')}after()}
+function sw(i){if(over||i==mi||me[i].hp<=0)return;mi=i;say(`Los, ${me[i].n}!`);if(need){need=false;render();return}attack(foe[fi],me[mi],foeMove(),'Red: ');after()}
+function after(){if(foe[fi].hp<=0){if(fi<5){fi++;say(`Red schickt ${foe[fi].n}!`)}else{end(true);return}}
+if(me[mi].hp<=0){if(me.every(x=>x.hp<=0)){end(false);return}need=true;say('Wähle dein nächstes Pokémon.')}render()}
+function load(){try{return JSON.parse(localStorage.getItem('dailyred:v1'))||{}}catch(e){return{}}}
+function end(win){over=true;res=win;if(win){const s=load();try{if(s.d!=today){const y=new Date(Date.now()-864e5).toLocaleDateString('sv');s.s=s.d==y?(s.s||0)+1:1;s.w=(s.w||0)+1;s.d=today;localStorage.setItem('dailyred:v1',JSON.stringify(s))}}catch(e){}}render()}
+const SP='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+const DEX={'Pikachu':25,'Raichu':26,'Psiana':196,'Nachtara':197,'Relaxo':143,'Bisaflor':3,'Glurak':6,'Turtok':9,'Gengar':94,'Alakazam':65,'Machomei':68,'Garados':130,'Dragoran':149,'Arkani':59,'Vulnona':38,'Blitza':135,'Aquana':134,'Flamara':136,'Starmie':121,'Kokowei':103,'Geowaz':76,'Lapras':131,'Rizeros':112,'Sichlor':123,'Austos':91,'Nidoking':34,'Nidoqueen':31,'Kicklee':106,'Nockchan':107,'Duflor':45,'Giflor':71,'Jugong':87,'Sleimok':89,'Smogmog':110,'Tauboss':18,'Onix':95,'Kangama':115,'Tauros':128,'Pinsir':127,'Aerodactyl':142,'Kabutops':141,'Dodri':85,'Gallopa':78,'Tentoxa':73,'Elektek':125,'Magmar':126,'Quappo':62,'Hypno':97,'Kingler':99,'Sandamer':28,'Magnezone':462,'Arktos':144,'Zapdos':145,'Lavados':146,'Mewtu':150,'Mew':151,'Meganie':154,'Tornupto':157,'Impergator':160,'Ampharos':181,'Iksbat':169,'Togekiss':468,'Lugia':249,'Ho-Oh':250,'Celebi':251,'Raikou':243,'Entei':244,'Suicune':245,'Despotar':248,'Scherox':212,'Skaraborn':214,'Ursaring':217,'Stahlos':208,'Panzaeron':227,'Donphan':232,'Heiteira':242,'Kapoera':237,'Mismagius':429,'Snibunna':461,'Seedraking':230,'Gewaldro':254,'Lohgock':257,'Sumpex':260,'Rayquaza':384,'Groudon':383,'Kyogre':382,'Metagross':376,'Brutalanda':373,'Latios':381,'Latias':380,'Absol':359,'Libelldra':330,'Milotic':350,'Guardevoir':282,'Gallade':475,'Tohaido':319,'Camerupt':323,'Altaria':334,'Hariyama':297,'Stolloss':306,'Kappalores':272,'Tengulist':275,'Slaking':289,'Walraisa':365,'Regirock':377,'Regice':378,'Registeel':379,'Deoxys':386,'Jirachi':385,'Impoleon':395,'Torterra':389,'Panferno':392,'Staraptor':398,'Luxtra':405,'Roserade':407,'Rameidon':409,'Schlapor':428,'Kramshef':430,'Knakrack':445,'Lucario':448,'Hippoterus':450,'Toxiquak':454,'Glaziola':471,'Folipurba':470,'Mamutel':473,'Rihornior':464,'Elevoltek':466,'Magbrant':467,'Yanmega':469,'Skorgro':472,'Porygon-Z':474,'Zwirrklop':477,'Frosdedje':478,'Rotom':479,'Dialga':483,'Palkia':484,'Heatran':485,'Regigigas':486,'Giratina':487,'Cresselia':488,'Darkrai':491,'Shaymin':492,'Manaphy':490,'Arceus':493};
+function spr(p,back,sz){return`<img src="${SP}${back?'back/':''}${DEX[p.n]}.png" width="${sz}" height="${sz}" style="image-rendering:pixelated" alt="${p.n}" onerror="this.outerHTML='<span style=font-size:${Math.round(sz*.6)}px>${EM[p.t[0]]}</span>'">`}
+function ibox(p,who,mine,team){const pc=p.hp/p.mh,c=pc>.5?'#4cae6b':pc>.2?'#d9a400':'#d33';return`<div class="ib ${mine?'m':'f'}"><div class="row"><b>${who}${p.n}</b><span>Lv100</span></div><div class="hpr"><span class="hpl">KP</span><div class="bar"><i style="width:${pc*100}%;background:${c}"></i></div></div><div class="row"><span>${team.map(x=>`<i class="dt ${x.hp>0?'on':''}"></i>`).join('')}</span>${mine?`<span>${p.hp}/${p.mh}</span>`:''}</div><div>${p.t.map(chip).join('')}</div></div>`}
+function chip(t){return`<span class="chip" style="background:${COL[t]}">${TD[t]}</span>`}
+const EM={Normal:'⭐',Fire:'🔥',Water:'💧',Electric:'⚡',Grass:'🌿',Ice:'❄️',Fighting:'👊',Poison:'☠️',Ground:'⛰️',Flying:'🕊️',Psychic:'🔮',Bug:'🐛',Rock:'🪨',Ghost:'👻',Dragon:'🐉',Dark:'🌑',Steel:'⚙️'};
+function av(p){const a=p.t[0],b=p.t[1]||a;return`<span style="position:relative;flex:none;width:56px;height:56px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:30px;background:linear-gradient(135deg,${COL[a]},${COL[b]});box-shadow:0 2px 6px rgba(0,0,0,.25)">${EM[a]}${p.t[1]?`<span style="position:absolute;right:-4px;bottom:-4px;font-size:18px;background:var(--card);border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center">${EM[b]}</span>`:''}</span>`}
+function box(p,label){const pc=p.hp/p.mh,c=pc>.5?'#3a9a3a':pc>.2?'#d9a400':'#d33'
+return`<div class="card"><div class="row"><span style="display:flex;align-items:center;gap:12px">${av(p)}<b style="font-size:18px">${p.n}</b></span><span>${p.t.map(chip).join('')}</span></div><div class="bar"><i style="width:${pc*100}%;background:${c}"></i></div><div class="mut">${label} ${p.hp}/${p.mh} KP</div></div>`}
+function render(){const a=me[mi],f=foe[fi];const left=foe.filter(x=>x.hp>0).length;
+let h=`<div class="row" style="margin-bottom:8px"><span>Red hat noch <b>${left}</b> von 6 Pokémon</span></div>`;
+h+=`<div class="arena"><div class="plat"></div><div class="sp" style="top:52px;right:14px">${spr(f,0,128)}</div><div class="sp" style="bottom:20px;left:2px">${spr(a,1,150)}</div>${ibox(f,'RED’s ',0,foe)}${ibox(a,'',1,me)}</div>`;
+h+=`<div class="dlg">${logs.slice(-3).map(l=>`<div>${l}</div>`).join('')}</div>`;
+if(over){const share=`Daily Red ${today}\n${res?'🏆 Sieg':'💀 Niederlage'}\nDu: ${me.map(x=>x.hp>0?'🟩':'🟥').join('')}\nRed: ${foe.map(x=>x.hp>0?'🟥':'🟩').join('')}`;
+h+=`<div class="card"><b>${res?'Du hast Red besiegt!':'Red war stärker.'}</b><pre id="sh">${share}</pre><button class="go" style="margin-top:8px" onclick="cp()">Ergebnis kopieren</button><button style="margin-top:8px;width:100%" onclick="start()">Nochmal versuchen (Übung)</button></div>`}
+else{h+=`<div class="moves">${a.mv.map((m,i)=>`<button ${need?'disabled':''} onclick="useMove(${i})"><b>${m.n}</b><br>${chip(m.t)} <span class="mut">${m.pw}</span></button>`).join('')}</div>`}
+h+=`<p class="mut" style="margin:14px 0 6px">Dein Team (tippen zum Wechseln)</p><div class="team">${me.map((p,i)=>`<button ${p.hp<=0||i==mi||over?'disabled':''} onclick="sw(${i})">${spr(p,0,32)} ${p.n} ${Math.round(p.hp/p.mh*100)}%</button>`).join('')}</div>`;
+document.getElementById('app').innerHTML=h;stats()}
+function cp(){const t=document.getElementById('sh').textContent;try{navigator.clipboard.writeText(t).then(()=>alert2('Kopiert!'),()=>{})}catch(e){}}
+function alert2(s){const b=document.querySelector('.go');if(b)b.textContent=s}
+function stats(){const s=load();document.getElementById('stats').textContent=`Siege: ${s.w||0} · Serie: ${s.s||0}${s.d==today?' · heute gewonnen ✓':''}`}
+function tick(){const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);const d=Math.floor((m-n)/1000),p=x=>String(x).padStart(2,'0');document.getElementById('cd').textContent=`Neues Team in ${p(Math.floor(d/3600))}:${p(Math.floor(d%3600/60))}:${p(d%60)}`}
+tick();setInterval(tick,1000);start();
+</script></body></html>
